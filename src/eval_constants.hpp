@@ -75,10 +75,23 @@ inline const std::array<PParam, 28> QUEEN_MOBILITY = {
     S(347, 496), S(478, 750), S(504, 934), S(524, 1106), S(545, 1155), S(554, 1213), S(559, 1268), S(561, 1302), S(566, 1330), S(570, 1348), S(572, 1367), S(577, 1376), S(578, 1388), S(582, 1390), S(578, 1404), S(579, 1406), S(573, 1414), S(570, 1414), S(572, 1410), S(578, 1403), S(566, 1402), S(583, 1381), S(550, 1405), S(512, 1404), S(470, 1411), S(435, 1436), S(369, 1480), S(391, 1421),
 };
 
-inline const PParam PAWN_THREAT_KNIGHT = S(210, 201);
-inline const PParam PAWN_THREAT_BISHOP = S(171, 278);
-inline const PParam PAWN_THREAT_ROOK   = S(197, 159);
-inline const PParam PAWN_THREAT_QUEEN  = S(165, 21);
+inline const std::array<PParam, 21> KNIGHT_REACH = {
+    S(-26, -14), S(4, 1), S(15, 19), S(26, 24), S(33, 35), S(37, 48), S(42, 54), S(44, 54), S(47, 56), S(51, 53), S(55, 49), S(58, 47), S(59, 42), S(64, 32), S(69, 17), S(69, 6), S(76, -14), S(82, -33), S(89, -47), S(87, -67), S(59, -113),
+};
+inline const std::array<PParam, 18> BISHOP_REACH = {
+    S(43, -32), S(42, -33), S(46, -22), S(50, -3), S(48, 11), S(49, 15), S(48, 25), S(47, 33), S(45, 41), S(46, 47), S(45, 54), S(48, 57), S(50, 62), S(56, 62), S(63, 63), S(71, 58), S(73, 60), S(50, 61),
+};
+inline const std::array<PParam, 20> ROOK_REACH = {
+    S(53, -11), S(51, 6), S(53, 15), S(57, 24), S(62, 25), S(66, 31), S(70, 36), S(73, 44), S(74, 55), S(77, 60), S(76, 71), S(78, 79), S(76, 90), S(77, 98), S(78, 102), S(75, 110), S(73, 119), S(70, 129), S(70, 130), S(75, 135),
+};
+inline const std::array<PParam, 23> QUEEN_REACH = {
+    S(-16, 84), S(-20, 131), S(-11, 178), S(-5, 204), S(-0, 214), S(4, 231), S(5, 242), S(9, 256), S(9, 263), S(15, 261), S(14, 274), S(12, 289), S(17, 289), S(20, 290), S(24, 292), S(28, 292), S(32, 285), S(40, 285), S(49, 267), S(53, 274), S(80, 233), S(93, 217), S(118, 180),
+};
+
+inline const PParam PAWN_THREAT_KNIGHT = S(202, 160);
+inline const PParam PAWN_THREAT_BISHOP = S(170, 231);
+inline const PParam PAWN_THREAT_ROOK   = S(194, 147);
+inline const PParam PAWN_THREAT_QUEEN  = S(159, 23);
 
 inline const std::array<std::array<PParam, 5>, 2> MINOR_THREAT = {{
   {{ S(9, 64), S(100, 124), S(108, 141), S(189, 86), S(178, 12), }},
