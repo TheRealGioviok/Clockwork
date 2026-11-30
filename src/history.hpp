@@ -6,11 +6,12 @@
 
 namespace Clockwork {
 
-using MainHistory     = std::array<std::array<std::array<i32, 4>, 4096>, 2>;
-using ContHistEntry   = std::array<std::array<std::array<i32, 64>, 6>, 2>;
-using ContHistory     = std::array<std::array<std::array<ContHistEntry, 64>, 6>, 2>;
-using ContCorrEntry   = std::array<std::array<i32, 64>, 6>;
-using ContCorrHistory = std::array<std::array<std::array<ContCorrEntry, 64>, 6>, 2>;
+using ButterflyHistory = std::array<std::array<std::array<i32, 4>, 4096>, 2>;
+using PieceToHistory   = std::array<std::array<std::array<std::array<i32, 4>, 64>, 6>, 2>;
+using ContHistEntry    = std::array<std::array<std::array<i32, 64>, 6>, 2>;
+using ContHistory      = std::array<std::array<std::array<ContHistEntry, 64>, 6>, 2>;
+using ContCorrEntry    = std::array<std::array<i32, 64>, 6>;
+using ContCorrHistory  = std::array<std::array<std::array<ContCorrEntry, 64>, 6>, 2>;
 // king can't get captured
 using CaptHistory       = std::array<std::array<std::array<std::array<i32, 64>, 6>, 6>, 2>;
 using CorrectionHistory = std::array<std::array<i32, 16384>, 2>;
@@ -67,7 +68,8 @@ private:
         entry = std::clamp(entry, -2 * HISTORY_MAX, 2 * HISTORY_MAX);
     }
 
-    MainHistory                      m_main_hist          = {};
+    ButterflyHistory                 m_butterfly_hist     = {};
+    PieceToHistory                   m_pieceto_hist       = {};
     ContHistory                      m_cont_hist          = {};
     CaptHistory                      m_capt_hist          = {};
     CorrectionHistory                m_pawn_corr_hist     = {};

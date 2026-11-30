@@ -27,10 +27,16 @@ i32 History::get_conthist(const Position& pos, Move move, i32 ply, Search::Stack
 }
 
 i32 History::get_quiet_stats(const Position& pos, Move move, i32 ply, Search::Stack* ss) const {
-    auto to_attacked   = pos.is_square_attacked_by(move.to(), ~pos.active_color());
-    auto from_attacked = pos.is_square_attacked_by(move.from(), ~pos.active_color());
-    i32  stats         = m_main_hist[static_cast<usize>(pos.active_color())][move.from_to()]
-                           [from_attacked * 2 + to_attacked];
+    auto  to_attacked   = pos.is_square_attacked_by(move.to(), ~pos.active_color());
+    auto  from_attacked = pos.is_square_attacked_by(move.from(), ~pos.active_color());
+    usize threat_idx    = from_attacked * 2 + to_attacked;
+    usize c             = static_cast<usize>(pos.active_color());
+
+    i32 stats = m_butterfly_hist[c][move.from_to()][threat_idx]
+              + m_pieceto_hist[c][static_cast<usize>(pos.piece_at(move.from()))
+                                  - static_cast<usize>(PieceType::Pawn)]
+                              [static_cast<usize>(move.to().raw)][threat_idx];
+    stats /= 2;
     stats += 2 * get_conthist(pos, move, ply, ss);
     return stats;
 }
@@ -68,8 +74,13 @@ void History::update_quiet_stats(
   const Position& pos, Move move, i32 ply, Search::Stack* ss, i32 bonus) {
     auto  to_attacked   = pos.is_square_attacked_by(move.to(), ~pos.active_color());
     auto  from_attacked = pos.is_square_attacked_by(move.from(), ~pos.active_color());
-    usize stm_idx       = static_cast<usize>(pos.active_color());
-    update_hist_entry(m_main_hist[stm_idx][move.from_to()][from_attacked * 2 + to_attacked], bonus);
+    usize threat_idx    = from_attacked * 2 + to_attacked;
+    usize c             = static_cast<usize>(pos.active_color());
+    update_hist_entry(m_butterfly_hist[c][move.from_to()][threat_idx], bonus);
+    update_hist_entry(m_pieceto_hist[c][static_cast<usize>(pos.piece_at(move.from()))
+                                        - static_cast<usize>(PieceType::Pawn)]
+                                    [static_cast<usize>(move.to().raw)][threat_idx],
+                      bonus);
     update_cont_hist(pos, move, ply, ss, bonus * tuned::conthist_bonus_mult / 1024);
 }
 
@@ -166,7 +177,8 @@ i32 History::get_correction(const Position& pos, i32 ply, const Search::Stack* s
 }
 
 void History::clear() {
-    std::memset(&m_main_hist, 0, sizeof(MainHistory));
+    std::memset(&m_butterfly_hist, 0, sizeof(ButterflyHistory));
+    std::memset(&m_pieceto_hist, 0, sizeof(PieceToHistory));
     std::memset(&m_cont_hist, 0, sizeof(ContHistory));
     std::memset(&m_capt_hist, 0, sizeof(CaptHistory));
     std::memset(&m_pawn_corr_hist, 0, sizeof(CorrectionHistory));
