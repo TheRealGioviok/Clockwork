@@ -10,20 +10,23 @@ i32 History::get_conthist(const Position& pos, Move move, i32 ply, Search::Stack
     usize     stm_idx = static_cast<usize>(pos.active_color());
     PieceType pt      = pos.piece_at(move.from());
     usize     pt_idx  = static_cast<usize>(pt) - static_cast<usize>(PieceType::Pawn);
-    if (ply >= 1 && (ss - 1)->cont_hist_entry != nullptr) {
-        stats += (*(ss - 1)->cont_hist_entry)[stm_idx][pt_idx][move.to().raw];
-    }
-    if (ply >= 2 && (ss - 2)->cont_hist_entry != nullptr) {
-        stats += (*(ss - 2)->cont_hist_entry)[stm_idx][pt_idx][move.to().raw];
-    }
-    if (ply >= 4 && (ss - 4)->cont_hist_entry != nullptr) {
-        stats += (*(ss - 4)->cont_hist_entry)[stm_idx][pt_idx][move.to().raw];
-    }
-    if (ply >= 6 && (ss - 6)->cont_hist_entry != nullptr) {
-        stats += (*(ss - 6)->cont_hist_entry)[stm_idx][pt_idx][move.to().raw];
-    }
 
-    return stats;
+    usize t = 0;
+    usize to = move.to().raw;
+
+    auto add = [&](i32 offset, i32 weight) {
+        if (ply >= offset && (ss - offset)->cont_hist_entry != nullptr) {
+            stats += (*(ss - offset)->cont_hist_entry)[stm_idx][pt_idx][to] * weight;
+            ++t;
+        }
+    };
+
+    add(1, tuned::cont_hist_1_val);
+    add(2, tuned::cont_hist_2_val);
+    add(4, tuned::cont_hist_4_val);
+    add(6, tuned::cont_hist_6_val);
+
+    return t ? stats / (t<<8) : 0;
 }
 
 i32 History::get_quiet_stats(const Position& pos, Move move, i32 ply, Search::Stack* ss) const {

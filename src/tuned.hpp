@@ -67,6 +67,11 @@ namespace Clockwork::tuned {
     TUNE(corrhist_weight_base, 67, 32, 128, 3, 0.002)            \
     TUNE(corrhist_weight_depth, 62, 32, 128, 3, 0.002)           \
                                                                  \
+    TUNE(cont_hist_1_val, 1024, 768, 1280, 25, 0.002)            \
+    TUNE(cont_hist_2_val, 1024, 768, 1280, 25, 0.002)            \
+    TUNE(cont_hist_4_val, 768, 512, 1024, 25, 0.002)             \
+    TUNE(cont_hist_6_val, 512, 256, 768, 25, 0.002)              \
+                                                                 \
     /* Search Params */                                          \
     TUNE(asp_window_delta, 25, 12, 50, 1, 0.002)                 \
     NO_TUNE(razor_depth, 7, 1, 20, 0.5, 0.002)                   \
