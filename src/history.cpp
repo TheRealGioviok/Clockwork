@@ -12,12 +12,14 @@ i32 History::get_conthist(const Position& pos, Move move, i32 ply, Search::Stack
     usize     pt_idx  = static_cast<usize>(pt) - static_cast<usize>(PieceType::Pawn);
 
     i32 t = 0;
+    i32 f = 0;
     usize to = move.to().raw;
 
     auto add = [&](i32 offset, i32 weight) {
         if (ply >= offset && (ss - offset)->cont_hist_entry != nullptr) {
             stats += (*(ss - offset)->cont_hist_entry)[stm_idx][pt_idx][to] * weight;
             t += weight;
+            ++f;
         }
     };
 
@@ -26,7 +28,7 @@ i32 History::get_conthist(const Position& pos, Move move, i32 ply, Search::Stack
     add(4, tuned::cont_hist_4_val);
     add(6, tuned::cont_hist_6_val);
 
-    return t ? (4 * stats) / t : 0;
+    return f ? (f * stats) / t : 0;
 }
 
 i32 History::get_quiet_stats(const Position& pos, Move move, i32 ply, Search::Stack* ss) const {
