@@ -13,13 +13,16 @@
 #include "util/types.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <barrier>
+#include <charconv>
 #include <cmath>
 #include <fstream>
 #include <functional>
 #include <iomanip>
 #include <iostream>
 #include <numeric>
+#include <optional>
 #include <random>
 #include <sstream>
 #include <thread>
@@ -189,12 +192,15 @@ int main() {
     const size_t batch_size       = 16 * 16384;
     const size_t micro_batch_size = 160;
 
+    // Score targets
+    const std::optional<f64> score_k = 1.0 / 331.0;
+
     std::vector<Position> positions;
     std::vector<f64>      results;
 
     const std::vector<std::string> fenFiles = {
-      "data/v5_25knpm.txt",
-      "data/dfrcv3.txt",
+      "data/sha/v5_25knpm_quasar-relabeled.txt",
+      "data/sha/dfrcv3_quasar_relabeled.txt",
     };
 
     const u32 thread_count = std::max<u32>(1, std::thread::hardware_concurrency());
@@ -258,12 +264,20 @@ int main() {
     advise_huge_pages(positions.data(), positions.capacity() * sizeof(Position));
     advise_huge_pages(results.data(), results.capacity() * sizeof(f64));
 
+    std::atomic<size_t> score_target_count{0};
+
     {
         std::vector<std::thread> parse_threads;
         parse_threads.reserve(thread_count);
 
         for (u32 t = 0; t < thread_count; ++t) {
             parse_threads.emplace_back([&, t]() {
+                auto strip_spaces = [](std::string& s) {
+                    s.erase(std::remove_if(s.begin(), s.end(), ::isspace), s.end());
+                };
+
+                size_t local_score_targets = 0;
+
                 for (size_t i = t; i < N; i += thread_count) {
                     const auto& [line, filename] = raw_lines[i];
 
@@ -280,13 +294,16 @@ int main() {
                         continue;
                     }
 
+                    // Fields after the FEN: result[;score[;...]]. Anything after the score is ignored.
                     std::string result = line.substr(sep + 1);
-                    // Only the second field is the result; ignore any later fields (e.g. stored eval)
+                    std::string score;
                     if (size_t sep2 = result.find(';'); sep2 != std::string::npos) {
+                        score = result.substr(sep2 + 1);
+                        score.resize(std::min(score.size(), score.find(';')));
                         result.resize(sep2);
                     }
-                    result.erase(std::remove_if(result.begin(), result.end(), ::isspace),
-                                 result.end());
+                    strip_spaces(result);
+                    strip_spaces(score);
 
                     f64 r;
                     if (result == "w") {
@@ -300,9 +317,23 @@ int main() {
                         continue;
                     }
 
+                    if (score_k && !score.empty()) {
+                        f64         s     = 0.0;
+                        const char* end   = score.data() + score.size();
+                        const auto [p, e] = std::from_chars(score.data(), end, s);
+                        if (e != std::errc{} || p != end || !std::isfinite(s)) {
+                            std::cerr << "Invalid score in " << filename << ": " << line << "\n";
+                            continue;
+                        }
+                        r = 1.0 / (1.0 + std::exp(-s * *score_k));
+                        ++local_score_targets;
+                    }
+
                     positions[i] = *parsed;
                     results[i]   = r;
                 }
+
+                score_target_count.fetch_add(local_score_targets, std::memory_order_relaxed);
             });
         }
         for (auto& th : parse_threads) {
@@ -326,6 +357,12 @@ int main() {
     }
 
     std::cout << "Loaded " << positions.size() << " FENs.\n";
+
+    if (score_k) {
+        const size_t scored = score_target_count.load();
+        std::cout << "Score targets (score_k = " << *score_k << "): " << scored << " positions, "
+                  << positions.size() - scored << " left on w/d/b labels\n";
+    }
 
     if (positions.empty()) {
         return 1;
