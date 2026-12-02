@@ -505,22 +505,25 @@ Value Worker::search(
 
     bool is_in_check = pos.is_in_check();
 
+    // Get this node's randomized draw score
+    Value draw = get_draw_score();
+
     // Draw checks
     if (!ROOT_NODE) {
         // Repetition check
         if (repetition_info.detect_repetition(static_cast<usize>(ply))) {
-            return get_draw_score();
+            return draw;
         }
         // 50 mr check
         if (pos.get_50mr_counter() >= 100) {
-            return get_draw_score();
+            return draw;
         }
         // Insufficient material check
         if (pos.is_insufficient_material()) {
-            return get_draw_score();
+            return draw;
         }
         // Upcoming repetition detection
-        if (alpha < 0 && repetition_info.has_game_cycle(pos, static_cast<usize>(ply))) {
+        if (alpha < draw && repetition_info.has_game_cycle(pos, static_cast<usize>(ply))) {
             if (!is_in_check) {
                 auto raw_eval   = evaluate(pos);
                 auto correction = m_td.history.get_correction(pos, ply, ss);
@@ -577,7 +580,7 @@ Value Worker::search(
                 bound = Bound::Lower;
                 break;
             case WDL::Draw:
-                score = 0;
+                score = draw;
                 bound = Bound::Exact;
                 break;
             case WDL::Loss:
@@ -1096,7 +1099,7 @@ Value Worker::search(
             if (pos.is_in_check()) {
                 return mated_in(ply);
             } else {
-                return get_draw_score();
+                return draw;
             }
         }
     }
@@ -1151,14 +1154,22 @@ Value Worker::quiesce(const Position& pos, Stack* ss, Value alpha, Value beta, i
         return 0;
     }
 
+    // Get this node's randomized draw score
+    Value draw = get_draw_score();
+
+    // Repetition check
+    if (repetition_info.detect_repetition(static_cast<usize>(ply))) {
+        return draw;
+    }
+
     // 50 mr check
     if (pos.get_50mr_counter() >= 100) {
-        return get_draw_score();
+        return draw;
     }
 
     // Insufficient material check
     if (pos.is_insufficient_material()) {
-        return get_draw_score();
+        return draw;
     }
 
     // Upcoming repetition detection
