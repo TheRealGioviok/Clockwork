@@ -1298,9 +1298,12 @@ Value Worker::adj_shuffle(const Position& pos, Value value) {
         return value;
     }
     // Material scaling
-    const i32 np_mat = tuned::knight_scale_val
-                       * (pos.i32piece_count(Color::White, PieceType::Knight)
-                          + pos.i32piece_count(Color::Black, PieceType::Knight))
+    const i32 np_mat = tuned::pawn_scale_val
+                       * (pos.i32piece_count(Color::White, PieceType::Pawn)
+                          + pos.i32piece_count(Color::Black, PieceType::Pawn))
+                     + tuned::knight_scale_val
+                         * (pos.i32piece_count(Color::White, PieceType::Knight)
+                            + pos.i32piece_count(Color::Black, PieceType::Knight))
                      + tuned::bishop_scale_val
                          * (pos.i32piece_count(Color::White, PieceType::Bishop)
                             + pos.i32piece_count(Color::Black, PieceType::Bishop))

@@ -42,6 +42,7 @@ namespace Clockwork::tuned {
     TUNE(see_queen_val, 993, 470, 1878, 47, 0.002)               \
                                                                  \
     /* Scaling Values */                                         \
+    TUNE(pawn_scale_val, 48, 20, 200, 6, 0.002)                  \
     TUNE(knight_scale_val, 442, 300, 700, 25, 0.002)             \
     TUNE(bishop_scale_val, 461, 300, 700, 25, 0.002)             \
     TUNE(rook_scale_val, 637, 400, 1000, 30, 0.002)              \
