@@ -90,12 +90,17 @@ void History::update_noisy_stats(const Position& pos, Move move, i32 bonus) {
                       bonus);
 }
 
-static i32* get_cont_corr_slot(i32 ply, const Search::Stack* ss) {
-    if (ply < 2 || (ss - 2)->cont_corr_entry == nullptr || (ss - 1)->move == Move::none()) {
+static i32* get_cont_corr_slot(i32 ply, const Search::Stack* ss, Move prev, PieceType prev_pt) {
+    if (ply < 2 || (ss - 2)->cont_corr_entry == nullptr || prev == Move::none()) {
         return nullptr;
     }
-    usize prev_pt = static_cast<usize>((ss - 1)->moved_piece) - static_cast<usize>(PieceType::Pawn);
-    return &(*(ss - 2)->cont_corr_entry)[prev_pt][(ss - 1)->move.to().raw];
+    usize pt_idx = static_cast<usize>(prev_pt) - static_cast<usize>(PieceType::Pawn);
+    return &(*(ss - 2)->cont_corr_entry)[pt_idx][prev.to().raw];
+}
+
+// Default call when no tt capture shenanigans
+static i32* get_cont_corr_slot(i32 ply, const Search::Stack* ss) {
+    return get_cont_corr_slot(ply, ss, (ss - 1)->move, (ss - 1)->moved_piece);
 }
 
 void History::update_correction_history(
@@ -137,13 +142,20 @@ void History::update_correction_history(
     }
 }
 
-i32 History::get_correction(const Position& pos, i32 ply, const Search::Stack* ss) const {
-    usize side_index         = static_cast<usize>(pos.active_color());
-    u64   pawn_key           = pos.get_pawn_key();
-    u64   white_non_pawn_key = pos.get_non_pawn_key(Color::White);
-    u64   black_non_pawn_key = pos.get_non_pawn_key(Color::Black);
-    u64   major_key          = pos.get_major_key();
-    u64   minor_key          = pos.get_minor_key();
+i32 History::get_correction(const Position&      pos,
+                            i32                  ply,
+                            const Search::Stack* ss,
+                            Move                 ttmove) const {
+    PieceType   moved   = pos.piece_at(ttmove.from());
+    bool        capture = ttmove.is_capture() && moved != PieceType::None;
+    ZobristInfo keys    = capture ? pos.keys_after_capture(ttmove) : pos.keys();
+
+    usize side_index         = static_cast<usize>(pos.active_color()) ^ capture;
+    u64   pawn_key           = keys.pawn_key();
+    u64   white_non_pawn_key = keys.non_pawn_key(Color::White);
+    u64   black_non_pawn_key = keys.non_pawn_key(Color::Black);
+    u64   major_key          = keys.major_key();
+    u64   minor_key          = keys.minor_key();
     usize pawn_index         = static_cast<usize>(pawn_key % CORRECTION_HISTORY_ENTRY_NB);
     usize white_non_pawn_index =
       static_cast<usize>(white_non_pawn_key % CORRECTION_HISTORY_ENTRY_NB);
@@ -158,11 +170,12 @@ i32 History::get_correction(const Position& pos, i32 ply, const Search::Stack* s
     correction += m_non_pawn_corr_hist[1][side_index][black_non_pawn_index];
     correction += m_major_corr_hist[side_index][major_index];
     correction += m_minor_corr_hist[side_index][minor_index];
-    if (const i32* cont_corr = get_cont_corr_slot(ply, ss)) {
+    if (const i32* cont_corr = capture ? get_cont_corr_slot(ply + 1, ss + 1, ttmove, moved)
+                                       : get_cont_corr_slot(ply, ss)) {
         correction += *cont_corr;
     }
 
-    return correction / CORRECTION_HISTORY_GRAIN;
+    return (capture ? -correction : correction) / CORRECTION_HISTORY_GRAIN;
 }
 
 void History::clear() {

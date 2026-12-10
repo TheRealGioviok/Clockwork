@@ -53,7 +53,10 @@ public:
 
     void update_correction_history(
       const Position& pos, i32 depth, i32 diff, i32 ply, const Search::Stack* ss);
-    i32 get_correction(const Position& pos, i32 ply, const Search::Stack* ss) const;
+    i32 get_correction(const Position&      pos,
+                       i32                  ply,
+                       const Search::Stack* ss,
+                       Move                 ttmove = Move::none()) const;
 
     void clear();
 
