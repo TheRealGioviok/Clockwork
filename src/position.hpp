@@ -137,6 +137,22 @@ public:
     [[nodiscard]] inline HashKey get_minor_key() const {
         return m_zobrist_info.minor_key();
     }
+    [[nodiscard]] const ZobristInfo& keys() const {
+        return m_zobrist_info;
+    }
+
+    [[nodiscard]] ZobristInfo keys_after_capture(Move m) const {
+        ZobristInfo keys  = m_zobrist_info;
+        PieceType   moved = piece_at(m.from());
+        Square      victim =
+          m.is_en_passant() ? Square::from_file_and_rank(m.to().file(), m.from().rank()) : m.to();
+
+        keys.toggle(m_active_color, moved, m.from());
+        keys.toggle(invert(m_active_color), piece_at(victim), victim);
+        keys.toggle(m_active_color, m.promo().value_or(moved), m.to());
+
+        return keys;
+    }
 
     [[nodiscard]] Square king_sq(Color color) const {
         return piece_list_sq(color)[PieceId{0}];
