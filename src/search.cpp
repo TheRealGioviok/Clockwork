@@ -640,9 +640,13 @@ Value Worker::search(
         tt_adjusted_eval = tt_data->score;
     }
 
-    if (!PV_NODE && !is_in_check && depth <= tuned::rfp_depth && !excluded
-        && tt_adjusted_eval >= beta + tuned::rfp_margin * (depth - improving)) {
-        return tt_adjusted_eval;
+    if (!PV_NODE && !is_in_check && depth <= tuned::rfp_depth && !excluded) {
+        Value depth_mul = tuned::rfp_margin;
+        depth_mul -= 20 * !tt_data; 
+        
+        if (tt_adjusted_eval >= beta + depth_mul * (depth - improving)){
+            return tt_adjusted_eval;
+        }
     }
 
     if (cutnode && !PV_NODE && !is_in_check && !pos.is_kp_endgame() && depth >= tuned::nmp_depth
