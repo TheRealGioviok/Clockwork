@@ -1,5 +1,6 @@
 #pragma once
 
+#include "evaluation.hpp"
 #include "history.hpp"
 #include "move.hpp"
 #include "position.hpp"
@@ -64,6 +65,7 @@ struct SearchLimits {
 struct ThreadData {
     History                history;
     std::vector<PsqtState> psqt_states;
+    ImbalanceCache         imbalance_cache;
 
     std::vector<RootMove> root_moves;
 

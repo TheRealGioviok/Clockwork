@@ -7,15 +7,32 @@
 
 namespace Clockwork {
 
-Score evaluate_white_pov(const Position& pos, const PsqtState& psqt_state);
-Score evaluate_stm_pov(const Position& pos, const PsqtState& psqt_state);
+
+struct ImbalanceCache {
+#ifndef EVAL_TUNING
+    struct Entry {
+        u64    key = 0;
+        PScore value{};
+    };
+    std::array<Entry, 1024> entries{};
+#endif
+};
+
+Score evaluate_white_pov(const Position&  pos,
+                         const PsqtState& psqt_state,
+                         ImbalanceCache&  imbalance_cache);
+Score evaluate_stm_pov(const Position&  pos,
+                       const PsqtState& psqt_state,
+                       ImbalanceCache&  imbalance_cache);
 
 inline Score evaluate_white_pov(const Position& pos) {
-    return evaluate_white_pov(pos, PsqtState{pos});
+    ImbalanceCache imbalance_cache;
+    return evaluate_white_pov(pos, PsqtState{pos}, imbalance_cache);
 }
 
 inline Score evaluate_stm_pov(const Position& pos) {
-    return evaluate_stm_pov(pos, PsqtState{pos});
+    ImbalanceCache imbalance_cache;
+    return evaluate_stm_pov(pos, PsqtState{pos}, imbalance_cache);
 }
 
 static constexpr std::array<std::array<Bitboard, 8>, 2> king_flank = []() {

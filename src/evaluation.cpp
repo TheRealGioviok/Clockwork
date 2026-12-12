@@ -682,19 +682,12 @@ PScore king_safety_activation(PScore& king_safety_score) {
     return activated;
 }
 
-PScore evaluate_imbalance(const EvalData& data) {
+PScore evaluate_imbalance(const EvalData& data, ImbalanceCache& cache) {
 #ifdef EVAL_TUNING
     // No cache for eval tune
     return compute_imbalance(data);
 #else
     // imbalance cache in inference for speed
-    struct Entry {
-        u64    key;
-        PScore value;
-    };
-    // TODO: check if this is better suited to be on m_td
-    thread_local std::array<Entry, 1024> cache{};
-
     // construct key
     u64 key = 1;
     for (Color c : {Color::White, Color::Black}) {
@@ -704,7 +697,7 @@ PScore evaluate_imbalance(const EvalData& data) {
         }
     }
     // linhash
-    Entry& entry = cache[(key * 0x9E3779B97F4A7C15ULL) >> 54];
+    ImbalanceCache::Entry& entry = cache.entries[(key * 0x9E3779B97F4A7C15ULL) >> 54];
     if (entry.key != key) {
         // cache if not
         entry = {key, compute_imbalance(data)};
@@ -780,7 +773,9 @@ PScore apply_eg_scale(const Position& pos,
     return eval.scale_eg<128>(static_cast<i32>(128 - pcmul * pcmul));  // 64 - 128
 }
 
-Score evaluate_white_pov(const Position& pos, const PsqtState& psqt_state) {
+Score evaluate_white_pov(const Position&  pos,
+                         const PsqtState& psqt_state,
+                         ImbalanceCache&  imbalance_cache) {
     const Color us = pos.active_color();
 
     EvalData eval_data;
@@ -800,7 +795,7 @@ Score evaluate_white_pov(const Position& pos, const PsqtState& psqt_state) {
 
     PScore eval = psqt_state.score();  // Used for linear components
 
-    eval += evaluate_imbalance(eval_data);
+    eval += evaluate_imbalance(eval_data, imbalance_cache);
 
     // pawn eval
     auto [white_pawn_eval, white_passers] = evaluate_pawns<Color::White>(pos, eval_data);
@@ -863,10 +858,12 @@ Score evaluate_white_pov(const Position& pos, const PsqtState& psqt_state) {
     return static_cast<Score>(eval.phase<24>(static_cast<i32>(phase)));
 };
 
-Score evaluate_stm_pov(const Position& pos, const PsqtState& psqt_state) {
-    const Color us = pos.active_color();
-    return static_cast<Score>((us == Color::White) ? evaluate_white_pov(pos, psqt_state)
-                                                   : -evaluate_white_pov(pos, psqt_state));
+Score evaluate_stm_pov(const Position&  pos,
+                       const PsqtState& psqt_state,
+                       ImbalanceCache&  imbalance_cache) {
+    const Color us    = pos.active_color();
+    const Score score = evaluate_white_pov(pos, psqt_state, imbalance_cache);
+    return static_cast<Score>((us == Color::White) ? score : -score);
 }
 
 }  // namespace Clockwork
