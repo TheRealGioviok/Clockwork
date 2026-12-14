@@ -385,10 +385,16 @@ PScore evaluate_pieces(const Position& pos, EvalData& data) {
                              & ~data.attacked_by(color, PieceType::Pawn) & data.attacked_by(opp)
                              & ~data.attacked_by_2(opp);
 
+    // Attacked by of a single piece matches the piece's pt attacks if there is only one. This is common, shortcut this
+    const auto attacks_of = [&](PieceType pt, PieceId id) {
+        return data.piece_count(color, pt) == 1 ? data.attacked_by(color, pt)
+                                                : pos.moves_of(color, id);
+    };
+
     for (PieceId id : pos.get_piece_mask(color, PieceType::Knight)) {
-        Bitboard moves                                = pos.moves_of(color, id);
-        Bitboard mobility                             = moves & ~bb;
-        Bitboard reach                                = knights_setwise(mobility & empty) & ~own;
+        Bitboard moves    = knight_squares_table[pos.piece_list_sq(color)[id].raw];
+        Bitboard mobility = moves & ~bb;
+        Bitboard reach    = knights_setwise(mobility & empty) & ~own;
         data.reach[static_cast<usize>(color)][id.raw] = reach;
         data.reach_2[static_cast<usize>(color)] |=
           data.reach_all[static_cast<usize>(color)] & reach;
@@ -399,8 +405,17 @@ PScore evaluate_pieces(const Position& pos, EvalData& data) {
         eval += REACH_CONTEST[0] * (reach & ~moves & contested).ipopcount();
     }
 
+    // For bishops we can try to use the pt attacktable even if there are two, as long as they are on different color complex
+    const Bitboard bishops = pos.bitboard_for(color, PieceType::Bishop);
+    const bool     separated_bishops =
+      (bishops & Bitboard::squares_of_color(Color::White)).popcount() <= 1
+      && (bishops & Bitboard::squares_of_color(Color::White)).popcount() <= 1;
+    const Bitboard bishop_attacks = data.attacked_by(color, PieceType::Bishop);
+
     for (PieceId id : pos.get_piece_mask(color, PieceType::Bishop)) {
-        Bitboard moves    = pos.moves_of(color, id);
+        Square   sq    = pos.piece_list_sq(color)[id.raw];
+        Bitboard moves = separated_bishops ? bishop_attacks & Bitboard::squares_of_color(sq.color())
+                                           : pos.moves_of(color, id);
         Bitboard mobility = moves & ~bb;
         Bitboard reach    = bishops_setwise(mobility & empty, all_pieces) & ~own;
         data.reach[static_cast<usize>(color)][id.raw] = reach;
@@ -412,7 +427,6 @@ PScore evaluate_pieces(const Position& pos, EvalData& data) {
         eval += reach_score(BISHOP_REACH, reach & ~bb & ~moves);
         eval += REACH_CONTEST[1] * (reach & ~moves & contested).ipopcount();
 
-        Square sq = pos.piece_list_sq(color)[id.raw];
         eval +=
           BISHOP_PAWNS[std::min(static_cast<usize>(8),
                                 (own_pawns & Bitboard::squares_of_color(sq.color())).popcount())]
@@ -425,7 +439,7 @@ PScore evaluate_pieces(const Position& pos, EvalData& data) {
 
     bb2 |= data.attacked_by(opp, PieceType::Knight) | data.attacked_by(opp, PieceType::Bishop);
     for (PieceId id : pos.get_piece_mask(color, PieceType::Rook)) {
-        Bitboard moves      = pos.moves_of(color, id);
+        Bitboard moves      = attacks_of(PieceType::Rook, id);
         Bitboard mobility_a = moves & ~bb;
         Bitboard mobility_b = moves & ~bb2;
         Bitboard reach      = rooks_setwise(mobility_b & empty, all_pieces) & ~own;
@@ -449,7 +463,7 @@ PScore evaluate_pieces(const Position& pos, EvalData& data) {
 
     bb2 |= data.attacked_by(opp, PieceType::Rook);
     for (PieceId id : pos.get_piece_mask(color, PieceType::Queen)) {
-        Bitboard moves      = pos.moves_of(color, id);
+        Bitboard moves      = attacks_of(PieceType::Queen, id);
         Bitboard mobility_a = moves & ~bb;
         Bitboard mobility_b = moves & ~bb2;
         Bitboard reach      = queens_setwise(mobility_b & empty, all_pieces) & ~own;
