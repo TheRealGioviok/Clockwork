@@ -26,7 +26,6 @@ struct EvalData {
     i32 wcount = 0;
     i32 bcount = 0;
 
-    Bitboard reach[2][16];
     Bitboard reach_all[2] = {};
     Bitboard reach_2[2]   = {};
 
@@ -391,14 +390,16 @@ PScore evaluate_pieces(const Position& pos, EvalData& data) {
                                                 : pos.moves_of(color, id);
     };
 
+    // Reach
+    Bitboard reach_all;
+    Bitboard reach_2;
+
     for (PieceId id : pos.get_piece_mask(color, PieceType::Knight)) {
         Bitboard moves    = knight_squares_table[pos.piece_list_sq(color)[id].raw];
         Bitboard mobility = moves & ~bb;
         Bitboard reach    = knights_setwise(mobility & empty) & ~own;
-        data.reach[static_cast<usize>(color)][id.raw] = reach;
-        data.reach_2[static_cast<usize>(color)] |=
-          data.reach_all[static_cast<usize>(color)] & reach;
-        data.reach_all[static_cast<usize>(color)] |= reach;
+        reach_2 |= reach_all & reach;
+        reach_all |= reach;
 
         eval += KNIGHT_MOBILITY[mobility.popcount()];
         eval += reach_score(KNIGHT_REACH, reach & ~bb & ~moves);
@@ -418,10 +419,8 @@ PScore evaluate_pieces(const Position& pos, EvalData& data) {
                                            : pos.moves_of(color, id);
         Bitboard mobility = moves & ~bb;
         Bitboard reach    = bishops_setwise(mobility & empty, all_pieces) & ~own;
-        data.reach[static_cast<usize>(color)][id.raw] = reach;
-        data.reach_2[static_cast<usize>(color)] |=
-          data.reach_all[static_cast<usize>(color)] & reach;
-        data.reach_all[static_cast<usize>(color)] |= reach;
+        reach_2 |= reach_all & reach;
+        reach_all |= reach;
 
         eval += BISHOP_MOBILITY[mobility.popcount()];
         eval += reach_score(BISHOP_REACH, reach & ~bb & ~moves);
@@ -443,10 +442,8 @@ PScore evaluate_pieces(const Position& pos, EvalData& data) {
         Bitboard mobility_a = moves & ~bb;
         Bitboard mobility_b = moves & ~bb2;
         Bitboard reach      = rooks_setwise(mobility_b & empty, all_pieces) & ~own;
-        data.reach[static_cast<usize>(color)][id.raw] = reach;
-        data.reach_2[static_cast<usize>(color)] |=
-          data.reach_all[static_cast<usize>(color)] & reach;
-        data.reach_all[static_cast<usize>(color)] |= reach;
+        reach_2 |= reach_all & reach;
+        reach_all |= reach;
 
         eval += ROOK_MOBILITY[mobility_a.popcount()];
         eval += ROOK_MOBILITY[mobility_b.popcount()];
@@ -467,16 +464,17 @@ PScore evaluate_pieces(const Position& pos, EvalData& data) {
         Bitboard mobility_a = moves & ~bb;
         Bitboard mobility_b = moves & ~bb2;
         Bitboard reach      = queens_setwise(mobility_b & empty, all_pieces) & ~own;
-        data.reach[static_cast<usize>(color)][id.raw] = reach;
-        data.reach_2[static_cast<usize>(color)] |=
-          data.reach_all[static_cast<usize>(color)] & reach;
-        data.reach_all[static_cast<usize>(color)] |= reach;
+        reach_2 |= reach_all & reach;
+        reach_all |= reach;
 
         eval += QUEEN_MOBILITY[mobility_a.popcount()];
         eval += QUEEN_MOBILITY[mobility_b.popcount()];
         eval += reach_score(QUEEN_REACH, reach & ~bb2 & ~moves);
         eval += REACH_CONTEST[3] * (reach & ~moves & contested).ipopcount();
     }
+
+    data.reach_all[static_cast<usize>(color)] = reach_all;
+    data.reach_2[static_cast<usize>(color)]   = reach_2;
 
     if (pos.piece_count(color, PieceType::Bishop) >= 2) {
         eval += BISHOP_PAIR_VAL;
