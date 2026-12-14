@@ -409,7 +409,7 @@ PScore evaluate_pieces(const Position& pos, EvalData& data) {
     const Bitboard bishops = pos.bitboard_for(color, PieceType::Bishop);
     const bool     separated_bishops =
       (bishops & Bitboard::squares_of_color(Color::White)).popcount() <= 1
-      && (bishops & Bitboard::squares_of_color(Color::White)).popcount() <= 1;
+      && (bishops & Bitboard::squares_of_color(Color::Black)).popcount() <= 1;
     const Bitboard bishop_attacks = data.attacked_by(color, PieceType::Bishop);
 
     for (PieceId id : pos.get_piece_mask(color, PieceType::Bishop)) {
