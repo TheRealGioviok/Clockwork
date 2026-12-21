@@ -123,8 +123,9 @@ void History::update_correction_history(
         i32 update =
           entry * (CORRECTION_HISTORY_WEIGHT_SCALE - new_weight) + scaled_diff * new_weight;
 
-        entry = std::clamp(update / CORRECTION_HISTORY_WEIGHT_SCALE, -CORRECTION_HISTORY_MAX,
-                           CORRECTION_HISTORY_MAX);
+        entry = std::clamp(update / CORRECTION_HISTORY_WEIGHT_SCALE,
+                           std::max(-CORRECTION_HISTORY_MAX, entry - CORRECTION_HISTORY_MAX_UPDATE),
+                           std::min(CORRECTION_HISTORY_MAX, entry + CORRECTION_HISTORY_MAX_UPDATE));
     };
 
     update_entry(m_pawn_corr_hist[side_index][pawn_index]);
