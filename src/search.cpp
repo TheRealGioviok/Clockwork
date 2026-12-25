@@ -1120,7 +1120,7 @@ Value Worker::search(
         }
 
         // Update to correction history.
-        if (!is_in_check
+        if (!is_in_check && !is_win_score(best_value)
             && !(best_move != Move::none() && (best_move.is_capture() || best_move.is_promotion()))
             && !((bound == Bound::Lower && best_value <= ss->static_eval)
                  || (bound == Bound::Upper && best_value >= ss->static_eval))) {
