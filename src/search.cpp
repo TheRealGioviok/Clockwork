@@ -462,6 +462,23 @@ Move Worker::iterative_deepening(const Position& root_position) {
     return m_td.pv_move().pv.first_move();
 }
 
+static const KingSafety& king_safety(Stack* ss) {
+    if (!ss->king_safety.is_valid()) {
+        ss->king_safety = Clockwork::king_safety(*ss->pos);
+    }
+    return ss->king_safety;
+}
+
+static Value calc_ks_delta(Stack* ss, i32 ply, Color color) {
+    Stack* before = ply >= 2 && !(ss - 2)->pos->is_in_check() ? ss - 2
+                  : ply >= 4 && !(ss - 4)->pos->is_in_check() ? ss - 4
+                                                              : nullptr;
+    if (!before) {
+        return 0;
+    }
+    return std::max(0, king_safety(before)[color] - king_safety(ss)[color]);
+}
+
 template<bool IS_MAIN, bool PV_NODE>
 Value Worker::search(
   const Position& pos, Stack* ss, Value alpha, Value beta, Depth depth, i32 ply, bool cutnode) {
@@ -616,9 +633,11 @@ Value Worker::search(
     Value correction = 0;
     Value raw_eval   = -VALUE_INF;
     ss->static_eval  = -VALUE_INF;
+    ss->pos          = &pos;
+    ss->king_safety  = {};
     if (!is_in_check) {
         correction = excluded ? 0 : m_td.history.get_correction(pos, ply, ss);
-        raw_eval   = tt_data && !is_decisive_score(tt_data->eval) ? tt_data->eval : evaluate(pos);
+        raw_eval = tt_data && !is_decisive_score(tt_data->eval) ? tt_data->eval : evaluate(pos, ss);
         ss->static_eval = adj_shuffle(pos, raw_eval) + correction;
         improving =
           is_valid_score((ss - 2)->static_eval) && ss->static_eval > (ss - 2)->static_eval;
@@ -791,8 +810,11 @@ Value Worker::search(
                            + tuned::ffp_margin_mult * depth
                            + move_history * 64 / tuned::ffp_hist_div;
             if (quiet && !is_in_check && depth <= tuned::ffp_depth && futility <= alpha) {
-                moves.skip_quiets();
-                continue;
+                const Value ksd = calc_ks_delta(ss, ply, ~pos.active_color());
+                if (futility + ksd * tuned::ffp_ksd_mult / 64 <= alpha) {
+                    moves.skip_quiets();
+                    continue;
+                }
             }
 
             // Quiet History Pruning
@@ -1284,11 +1306,11 @@ Value Worker::quiesce(const Position& pos, Stack* ss, Value alpha, Value beta, i
     return best_value;
 }
 
-Value Worker::evaluate(const Position& pos) {
+Value Worker::evaluate(const Position& pos, Stack* ss) {
 #ifndef EVAL_TUNING
-    return std::clamp<Value>(
-      static_cast<Value>(Clockwork::evaluate_stm_pov(pos, m_td.psqt_states.back())), -VALUE_WIN + 1,
-      VALUE_WIN - 1);
+    return std::clamp<Value>(static_cast<Value>(Clockwork::evaluate_stm_pov(
+                               pos, m_td.psqt_states.back(), ss ? &ss->king_safety : nullptr)),
+                             -VALUE_WIN + 1, VALUE_WIN - 1);
 #else
     return -VALUE_INF;  // Not implemented in tune mode
 #endif

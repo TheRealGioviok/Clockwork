@@ -1,5 +1,6 @@
 #pragma once
 
+#include "evaluation.hpp"
 #include "history.hpp"
 #include "move.hpp"
 #include "position.hpp"
@@ -42,6 +43,9 @@ enum class ThreadType {
 };
 
 struct Stack {
+    const Position* pos = nullptr;
+    KingSafety      king_safety;
+
     Value          static_eval = 0;
     Move           killer      = Move::none();
     Move           excluded_move;
@@ -210,7 +214,7 @@ private:
       const Position& pos, Stack* ss, Value alpha, Value beta, Depth depth, i32 ply, bool cutnode);
     template<bool IS_MAIN, bool PV_NODE>
     Value quiesce(const Position& pos, Stack* ss, Value alpha, Value beta, i32 ply);
-    Value evaluate(const Position& pos);
+    Value evaluate(const Position& pos, Stack* ss = nullptr);
     Value adj_shuffle(const Position& pos, Value value);
     bool  check_tm_hard_limit();
 

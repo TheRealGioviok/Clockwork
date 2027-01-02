@@ -7,8 +7,30 @@
 
 namespace Clockwork {
 
-Score evaluate_white_pov(const Position& pos, const PsqtState& psqt_state);
-Score evaluate_stm_pov(const Position& pos, const PsqtState& psqt_state);
+// Struct to pass around king safety term search<->eval.
+// TODO: if we end up passinf more than king safety we can just pass eval data whole and merge this struct there
+struct KingSafety {
+    Value white = -VALUE_INF;
+    Value black = -VALUE_INF;
+
+    [[nodiscard]] Value operator[](Color color) const {
+        return color == Color::White ? white : black;
+    }
+    
+    [[nodiscard]] bool is_valid() const {
+        return is_valid_score(white);
+    }
+
+};
+
+Score evaluate_white_pov(const Position&  pos,
+                         const PsqtState& psqt_state,
+                         KingSafety*      king_safety = nullptr);
+Score evaluate_stm_pov(const Position&  pos,
+                       const PsqtState& psqt_state,
+                       KingSafety*      king_safety = nullptr);
+
+KingSafety king_safety(const Position& pos);
 
 inline Score evaluate_white_pov(const Position& pos) {
     return evaluate_white_pov(pos, PsqtState{pos});

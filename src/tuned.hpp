@@ -91,6 +91,7 @@ namespace Clockwork::tuned {
     TUNE(ffp_margin_base, 443, 215, 858, 11, 0.002)              \
     TUNE(ffp_margin_mult, 95, 47, 190, 3, 0.002)                 \
     TUNE(ffp_hist_div, 1301, 672, 2688, 34, 0.002)               \
+    TUNE(ffp_ksd_mult, 64, 0, 256, 13, 0.002)                \
     NO_TUNE(ffp_depth, 8, 1, 20, 0.5, 0.002)                     \
                                                                  \
     /* Bad Noisy Futility Pruning */                             \
