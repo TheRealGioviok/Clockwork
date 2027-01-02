@@ -184,6 +184,40 @@ i32 History::get_correction(const Position& pos, i32 ply, const Search::Stack* s
     return correction / CORRECTION_HISTORY_GRAIN;
 }
 
+CorrectionInfo History::get_correction_stats(const Position& pos, i32 ply, const Search::Stack* ss) const {
+    usize side_index         = static_cast<usize>(pos.active_color());
+    u64   pawn_key           = pos.get_pawn_key();
+    u64   white_non_pawn_key = pos.get_non_pawn_key(Color::White);
+    u64   black_non_pawn_key = pos.get_non_pawn_key(Color::Black);
+    u64   major_key          = pos.get_major_key();
+    u64   minor_key          = pos.get_minor_key();
+    usize pawn_index         = static_cast<usize>(pawn_key % CORRECTION_HISTORY_ENTRY_NB);
+    usize white_non_pawn_index =
+      static_cast<usize>(white_non_pawn_key % CORRECTION_HISTORY_ENTRY_NB);
+    usize black_non_pawn_index =
+      static_cast<usize>(black_non_pawn_key % CORRECTION_HISTORY_ENTRY_NB);
+    usize major_index = static_cast<usize>(major_key % CORRECTION_HISTORY_ENTRY_NB);
+    usize minor_index = static_cast<usize>(minor_key % CORRECTION_HISTORY_ENTRY_NB);
+
+    CorrectionInfo res;
+    res.add(m_pawn_corr_hist[side_index][pawn_index]);
+    res.add(m_non_pawn_corr_hist[0][side_index][white_non_pawn_index]);
+    res.add(m_non_pawn_corr_hist[1][side_index][black_non_pawn_index]);
+    res.add(m_major_corr_hist[side_index][major_index]);
+    res.add(m_minor_corr_hist[side_index][minor_index]);
+    if (const i32* cont_corr = get_cont_corr_slot<1, 2>(ply, ss)) {
+        res.add(*cont_corr);
+    }
+    if (const i32* cont_corr = get_cont_corr_slot<1, 3>(ply, ss)) {
+        res.add(*cont_corr);
+    }
+    if (const i32* cont_corr = get_cont_corr_slot<1, 4>(ply, ss)) {
+        res.add(*cont_corr);
+    }
+
+    return res;
+}
+
 void History::clear() {
     std::memset(&m_main_hist, 0, sizeof(MainHistory));
     std::memset(&m_cont_hist, 0, sizeof(ContHistory));

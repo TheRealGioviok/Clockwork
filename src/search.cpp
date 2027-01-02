@@ -613,11 +613,12 @@ Value Worker::search(
                                                        : Move::none();
 
     bool  improving  = false;
-    Value correction = 0;
+    auto  correction_info = excluded ? CorrectionInfo{0} : m_td.history.get_correction_stats(pos, ply, ss);
+    i32 correction = 0;
     Value raw_eval   = -VALUE_INF;
     ss->static_eval  = -VALUE_INF;
     if (!is_in_check) {
-        correction = excluded ? 0 : m_td.history.get_correction(pos, ply, ss);
+        correction = correction_info.correction();
         raw_eval   = tt_data && !is_decisive_score(tt_data->eval) ? tt_data->eval : evaluate(pos);
         ss->static_eval = adj_shuffle(pos, raw_eval) + correction;
         improving =
@@ -641,7 +642,7 @@ Value Worker::search(
     }
 
     if (!PV_NODE && !is_in_check && depth <= tuned::rfp_depth && !excluded
-        && tt_adjusted_eval >= beta + tuned::rfp_margin * (depth - improving)) {
+        && tt_adjusted_eval >= beta + tuned::rfp_margin * (depth - improving) + tuned::rfp_corrplexity * correction_info.squares() / 4096) {
         return tt_adjusted_eval;
     }
 

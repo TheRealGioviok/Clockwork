@@ -25,6 +25,25 @@ namespace Search {
 struct Stack;
 }
 
+struct CorrectionInfo{
+    i32 m_correction = 0;
+    i64 m_squares = 0;
+
+    inline void add(i32 val){
+        m_correction += val;
+        m_squares += val * val;
+    }
+
+    i32 correction(){
+        return m_correction / CORRECTION_HISTORY_GRAIN;
+    }
+
+    i64 squares() {
+        return m_squares / (CORRECTION_HISTORY_GRAIN * CORRECTION_HISTORY_GRAIN);
+    }
+
+};
+
 class History {
 public:
     History() = default;
@@ -53,6 +72,7 @@ public:
 
     void update_correction_history(
       const Position& pos, i32 depth, i32 diff, i32 ply, const Search::Stack* ss);
+    CorrectionInfo get_correction_stats(const Position& pos, i32 ply, const Search::Stack* ss) const;
     i32 get_correction(const Position& pos, i32 ply, const Search::Stack* ss) const;
 
     void clear();
