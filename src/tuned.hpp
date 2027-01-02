@@ -88,7 +88,7 @@ namespace Clockwork::tuned {
     TUNE(capt_ext_material, 1136, 570, 2280, 57, 0.002)          \
                                                                  \
     /* Futility Pruning */                                       \
-    TUNE(ffp_margin_base, 443, 215, 858, 11, 0.002)              \
+    TUNE(ffp_margin_base, 418, 215, 858, 11, 0.002)              \
     TUNE(ffp_margin_mult, 95, 47, 190, 3, 0.002)                 \
     TUNE(ffp_hist_div, 1301, 672, 2688, 34, 0.002)               \
     TUNE(ffp_ksd_mult, 64, 0, 256, 13, 0.002)                    \
