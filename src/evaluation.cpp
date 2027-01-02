@@ -24,7 +24,7 @@ struct EvalData {
     i32 wcount = 0;
     i32 bcount = 0;
 
-    void init(const Position& pos) {
+    forceinline void init(const Position& pos) {
         any_attacks_by[0]  = pos.attack_table(Color::White).get_attacked_bitboard();
         any_attacks_by[1]  = pos.attack_table(Color::Black).get_attacked_bitboard();
         any2_attacks_by[0] = pos.attacked_by_two_or_more(Color::White);
@@ -60,6 +60,11 @@ struct EvalData {
         return color == Color::White ? wcount : bcount;
     }
 
+    inline i32 phase(const Color color) const {
+        return piece_count(color, PieceType::Knight) + piece_count(color, PieceType::Bishop)
+             + piece_count(color, PieceType::Rook) * 2 + piece_count(color, PieceType::Queen) * 4;
+    }
+
     inline Bitboard attacked_by(const Color color, const PieceType pt) const {
         return attacks_by_pt[static_cast<usize>(color)][static_cast<usize>(pt)];
     }
@@ -72,6 +77,17 @@ struct EvalData {
         return any2_attacks_by[static_cast<usize>(color)];
     }
 };
+
+#ifndef EVAL_TUNING
+static KingSafety ks_values(PScore white_king_attack, PScore black_king_attack, i32 phase) {
+    return {.white = -black_king_attack.phase<24>(phase),
+            .black = -white_king_attack.phase<24>(phase)};
+}
+#else
+static KingSafety ks_values(PScore, PScore, i32) {
+    return {};
+}
+#endif
 
 static i32 chebyshev_distance(Square a, Square b) {
     i32 file_dist = std::abs(a.file() - b.file());
@@ -457,7 +473,7 @@ PScore evaluate_potential_checkers(const Position& pos) {
 }
 
 template<Color color>
-PScore evaluate_king_safety(const Position& pos, const EvalData& data) {
+forceinline PScore evaluate_king_safety(const Position& pos, const EvalData& data) {
     constexpr Color opp = ~color;
 
     // Iterate over the opponent's attack bbs
@@ -780,21 +796,30 @@ PScore apply_eg_scale(const Position& pos,
     return eval.scale_eg<128>(static_cast<i32>(128 - pcmul * pcmul));  // 64 - 128
 }
 
-Score evaluate_white_pov(const Position& pos, const PsqtState& psqt_state) {
+// Only king safety calc
+KingSafety king_safety(const Position& pos) {
+    EvalData eval_data;
+    eval_data.init(pos);
+
+    PScore white_king_attack_total = evaluate_king_safety<Color::Black>(pos, eval_data);
+    PScore black_king_attack_total = evaluate_king_safety<Color::White>(pos, eval_data);
+
+    return ks_values(
+      king_safety_activation<Color::White>(white_king_attack_total),
+      king_safety_activation<Color::Black>(black_king_attack_total),
+      std::min<i32>(eval_data.phase(Color::White) + eval_data.phase(Color::Black), 24));
+}
+
+Score evaluate_white_pov(const Position&  pos,
+                         const PsqtState& psqt_state,
+                         KingSafety*      king_safety) {
     const Color us = pos.active_color();
 
     EvalData eval_data;
     eval_data.init(pos);
 
-    const i32 white_phase = eval_data.piece_count(Color::White, PieceType::Knight)
-                          + eval_data.piece_count(Color::White, PieceType::Bishop)
-                          + eval_data.piece_count(Color::White, PieceType::Rook) * 2
-                          + eval_data.piece_count(Color::White, PieceType::Queen) * 4;
-
-    const i32 black_phase = eval_data.piece_count(Color::Black, PieceType::Knight)
-                          + eval_data.piece_count(Color::Black, PieceType::Bishop)
-                          + eval_data.piece_count(Color::Black, PieceType::Rook) * 2
-                          + eval_data.piece_count(Color::Black, PieceType::Queen) * 4;
+    const i32 white_phase = eval_data.phase(Color::White);
+    const i32 black_phase = eval_data.phase(Color::Black);
 
     i32 phase = std::min<i32>(white_phase + black_phase, 24);
 
@@ -848,8 +873,13 @@ Score evaluate_white_pov(const Position& pos, const PsqtState& psqt_state) {
     PScore black_king_attack_total = evaluate_king_safety<Color::White>(pos, eval_data);
 
     // Nonlinear adjustment
-    eval += king_safety_activation<Color::White>(white_king_attack_total)
-          - king_safety_activation<Color::Black>(black_king_attack_total);
+    PScore white_king_attack = king_safety_activation<Color::White>(white_king_attack_total);
+    PScore black_king_attack = king_safety_activation<Color::Black>(black_king_attack_total);
+    eval += white_king_attack - black_king_attack;
+
+    if (king_safety) {
+        *king_safety = ks_values(white_king_attack, black_king_attack, phase);
+    }
 
     eval += (us == Color::White) ? TEMPO_VAL : -TEMPO_VAL;
 
@@ -863,10 +893,11 @@ Score evaluate_white_pov(const Position& pos, const PsqtState& psqt_state) {
     return static_cast<Score>(eval.phase<24>(static_cast<i32>(phase)));
 };
 
-Score evaluate_stm_pov(const Position& pos, const PsqtState& psqt_state) {
+Score evaluate_stm_pov(const Position& pos, const PsqtState& psqt_state, KingSafety* king_safety) {
     const Color us = pos.active_color();
-    return static_cast<Score>((us == Color::White) ? evaluate_white_pov(pos, psqt_state)
-                                                   : -evaluate_white_pov(pos, psqt_state));
+    return static_cast<Score>((us == Color::White)
+                                ? evaluate_white_pov(pos, psqt_state, king_safety)
+                                : -evaluate_white_pov(pos, psqt_state, king_safety));
 }
 
 }  // namespace Clockwork
